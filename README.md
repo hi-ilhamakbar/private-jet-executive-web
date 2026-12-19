@@ -75,6 +75,8 @@ Production dependencies (Dompdf and PHPMailer) are committed in `vendor/`, so th
 composer update --no-dev --optimize-autoloader
 ```
 
+Then delete the libraries' own test folders before committing: `find vendor -type d \( -name tests -o -name test \) -prune -exec rm -rf {} +`.
+
 Create `/home/ACCOUNT/privatejetexecutive-config/.env` outside `public_html` by copying `.env.example`, then set the real `SMTP_PASSWORD`. Alternatively, set `PJE_ENV_PATH` to an absolute path to that file through the hosting environment. Never place the real `.env` in the repository or document root.
 
 The application sends the customer confirmation from `MAIL_FROM`, uses `MAIL_REPLY_TO` for replies, and BCCs the addresses in `MAIL_BCC_1` and `MAIL_BCC_2`. Configure SPF, DKIM, and DMARC with the actual email provider before enabling production use.

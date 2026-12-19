@@ -96,6 +96,11 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Permissions-Policy: camera=(), geolocation=(), microphone=()');
 header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://flagcdn.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
 
+if (in_array(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), ['/api/airports', '/api/airports.php'], true)) {
+    require $projectRoot . '/app/Api/airports.php';
+    exit;
+}
+
 $router = new Router([
     '/' => 'home',
     '/private-charter' => 'private-charter',
@@ -176,10 +181,9 @@ if ($page === 'admin-invoices') {
                 $adminState['errors']['_form'] = 'Your session has expired. Please try again.';
             } else {
                 try {
-                    if (RateLimiter::tooMany('admin_login', 10, 900)) {
+                    if (RateLimiter::hit('admin_login', [[10, 900]])) {
                         $adminState['errors']['_form'] = 'Too many failed sign-in attempts. Please wait 15 minutes and try again.';
                     } elseif (!AdminAuth::attempt(trim((string) ($_POST['username'] ?? '')), (string) ($_POST['password'] ?? ''))) {
-                        RateLimiter::record('admin_login');
                         $adminState['errors']['_form'] = 'Invalid login details.';
                     } else {
                         RateLimiter::clear('admin_login');
@@ -290,7 +294,7 @@ if ($page === 'not-found') {
     http_response_code(404);
 } elseif ($page !== 'admin-invoices' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     try {
-        (new PageViews(Database::connect()))->record($path);
+        (new PageViews(Database::connect()))->record($page);
     } catch (Throwable $exception) {
         // Statistics must never break a page.
         error_log('Page view not recorded: ' . $exception->getMessage());

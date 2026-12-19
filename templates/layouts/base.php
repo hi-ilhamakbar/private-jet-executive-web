@@ -6,6 +6,8 @@ $siteName = 'Private Jet Executive';
 $pageTitle = $pageTitle ?? $siteName;
 $metaDescription = $metaDescription ?? 'Private charter solutions from Indonesia to destinations worldwide.';
 $canonicalPath = $canonicalPath ?? '/';
+// The file's change time in the URL makes browsers fetch a new copy after every deploy.
+$assetVersion = static fn (string $file): string => (string) @filemtime(dirname(__DIR__, 2) . '/public/assets/' . $file);
 $appUrl = rtrim((string) (\App\Core\Environment::get('APP_URL', 'https://privatejetexecutive.com')), '/');
 $canonicalUrl = $appUrl . ($canonicalPath === '/' ? '/' : $canonicalPath);
 $socialImageUrl = $appUrl . '/assets/images/hero-private-jet-sunrise.png';
@@ -41,13 +43,13 @@ $isAdminPage = $canonicalPath === '/admin/invoices';
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="stylesheet" href="/assets/css/main.css?v=<?= $assetVersion('css/main.css') ?>">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <?php require dirname(__DIR__) . '/partials/header.php'; ?>
     <main id="main-content" tabindex="-1"><?= $content ?></main>
     <?php require dirname(__DIR__) . '/partials/footer.php'; ?>
-    <script src="/assets/js/main.js" defer></script>
+    <script src="/assets/js/main.js?v=<?= $assetVersion('js/main.js') ?>" defer></script>
 </body>
 </html>

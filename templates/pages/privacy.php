@@ -1,7 +1,7 @@
 <section class="page-hero"><div class="container page-hero__content"><p class="eyebrow">Privacy</p><h1>Your information, handled with care.</h1><p class="lead">This policy explains how Private Jet Executive handles personal information shared through this website.</p></div></section>
 
 <section class="section section--pearl"><article class="container legal-copy">
-    <p class="legal-updated">Last updated: 25 September 2026</p>
+    <p class="legal-updated">Last updated: 19 December 2026</p>
     <p>Private Jet Executive respects the privacy of clients, prospective clients and website visitors. This Privacy Policy describes the information we collect, why we use it, and the choices available to you. It applies to this website and to enquiries submitted through it.</p>
     <h2>Information we collect</h2><p>When you contact us or request a charter, you may provide your name, email address, telephone number, proposed route, dates, passenger numbers and any other information you choose to include. We also process limited technical information needed to operate and secure the website, such as session data and request logs. To understand how the website is used, we count page visits without cookies: we record the page, the referring website and whether a mobile or desktop device was used, with an anonymous identifier that changes every day. We do not store your IP address for this purpose.</p>
     <h2>How we use information</h2><ul><li>To respond to enquiries and discuss possible charter arrangements.</li><li>To communicate about an active request, including confirmation and follow-up.</li><li>To maintain the security, performance and integrity of our website and services.</li><li>To meet applicable legal, accounting or regulatory obligations.</li></ul>

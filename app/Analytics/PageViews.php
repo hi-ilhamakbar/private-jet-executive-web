@@ -8,8 +8,8 @@ use App\Core\Environment;
 use PDO;
 
 /**
- * Cookieless visitor statistics. Stores the page, referring site and device type,
- * plus an anonymous visitor ID that changes every day; never the IP or a cookie.
+ * Cookieless visitor statistics. Stores the page name, referring site and device type,
+ * plus an anonymous visitor ID that changes every day; never the IP or a cookie. Rows older than 90 days are deleted.
  */
 final class PageViews
 {
@@ -37,6 +37,10 @@ final class PageViews
                 'device' => preg_match('/Mobi|Android|iPhone|iPad/i', $agent) ? 'mobile' : 'desktop',
                 'visitor' => $visitor,
             ]);
+
+        if (random_int(1, 100) === 1) {
+            $this->database->prepare('DELETE FROM page_views WHERE viewed_on < :cutoff')->execute(['cutoff' => date('Y-m-d', strtotime('-90 days'))]);
+        }
     }
 
     /** @return array{totals: array<string, mixed>, daily: list<array<string, mixed>>, pages: list<array<string, mixed>>, referrers: list<array<string, mixed>>, devices: list<array<string, mixed>>} */

@@ -3,7 +3,7 @@
         'name' => 'privatejetexecutive/website',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '837c48f6a992a108be421dd53840c26c564924fa',
+        'reference' => '700489ae05b9a96cb192904f8a4fb8e878dd0b1f',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -58,7 +58,7 @@
         'privatejetexecutive/website' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '837c48f6a992a108be421dd53840c26c564924fa',
+            'reference' => '700489ae05b9a96cb192904f8a4fb8e878dd0b1f',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

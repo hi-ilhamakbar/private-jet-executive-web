@@ -10,6 +10,7 @@ final class InquiryForms
 {
     private const RATE_LIMIT_WINDOW = 600;
     private const RATE_LIMIT_MAX_ATTEMPTS = 5;
+    private const RATE_LIMIT_DAILY_MAX = 10;
     private const CAPTCHA_VERSION = 2;
     private const MAX_LENGTHS = ['email' => 254, 'referral_source' => 80, 'departure' => 160, 'arrival' => 160, 'topic' => 80];
 
@@ -317,16 +318,17 @@ final class InquiryForms
     private static function withinRateLimit(string $form): bool
     {
         try {
-            if (RateLimiter::tooMany('form_' . $form, self::RATE_LIMIT_MAX_ATTEMPTS, self::RATE_LIMIT_WINDOW)) {
-                return false;
-            }
-            RateLimiter::record('form_' . $form);
+            return !RateLimiter::hit('forms', [[self::RATE_LIMIT_MAX_ATTEMPTS, self::RATE_LIMIT_WINDOW], [self::RATE_LIMIT_DAILY_MAX, 86400]]);
         } catch (\Throwable $exception) {
-            // Fail open so a database outage does not block genuine enquiries.
-            error_log('Form rate limit unavailable: ' . $exception->getMessage());
+            // Without the database, fall back to the per-session limit rather than accepting everything.
+            error_log('Form rate limit unavailable, using session limit: ' . $exception->getMessage());
         }
 
-        return true;
+        $now = time();
+        $attempts = array_values(array_filter($_SESSION['form_attempts'][$form] ?? [], static fn (mixed $timestamp): bool => is_int($timestamp) && $timestamp > $now - self::RATE_LIMIT_WINDOW));
+        $attempts[] = $now;
+        $_SESSION['form_attempts'][$form] = $attempts;
+        return count($attempts) <= self::RATE_LIMIT_MAX_ATTEMPTS;
     }
 
     private static function isHttps(): bool
