@@ -25,7 +25,7 @@ final class InquiryMailer
         $mail->send();
     }
 
-    private static function loadMailerLibrary(): void
+    public static function loadMailerLibrary(): void
     {
         $vendor = dirname(__DIR__, 2) . '/vendor';
         $composerAutoload = $vendor . '/autoload.php';
@@ -49,7 +49,7 @@ final class InquiryMailer
         }
     }
 
-    private static function mailer(): PHPMailer
+    public static function mailer(): PHPMailer
     {
         $required = ['SMTP_HOST', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'MAIL_FROM'];
         foreach ($required as $key) {

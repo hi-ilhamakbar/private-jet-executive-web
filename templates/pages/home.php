@@ -1,5 +1,5 @@
 <section class="foundation-hero">
-    <img class="foundation-hero__media" src="/assets/images/hero-private-jet-sunrise.png" alt="Private jet on the apron at sunrise">
+    <img class="foundation-hero__media" src="/assets/images/hero-private-jet-sunrise.webp" alt="Private jet on the apron at sunrise">
     <div class="container foundation-hero__content">
         <span class="foundation-hero__signal" aria-hidden="true"></span>
         <p class="eyebrow">Private aviation · Worldwide</p>

@@ -15,6 +15,7 @@ use App\Mail\InquiryMailer;
 use App\Mail\InvoiceMailer;
 use App\Core\Environment;
 use App\Security\AdminAuth;
+use App\Security\RateLimiter;
 
 /**
  * Resolve the non-public application directory.
@@ -78,6 +79,7 @@ require $projectRoot . '/app/Forms/InquiryReference.php';
 require $projectRoot . '/app/Mail/InquiryMailer.php';
 require $projectRoot . '/app/Mail/InvoiceMailer.php';
 require $projectRoot . '/app/Security/AdminAuth.php';
+require $projectRoot . '/app/Security/RateLimiter.php';
 require $projectRoot . '/app/Invoice/InvoiceData.php';
 require $projectRoot . '/app/Invoice/InvoiceRepository.php';
 require $projectRoot . '/app/Invoice/InvoiceService.php';
@@ -170,11 +172,22 @@ if ($page === 'admin-invoices') {
         if ($action === 'login') {
             if (!AdminAuth::verifyCsrf((string) ($_POST['csrf_token'] ?? ''))) {
                 $adminState['errors']['_form'] = 'Your session has expired. Please try again.';
-            } elseif (!AdminAuth::attempt(trim((string) ($_POST['username'] ?? '')), (string) ($_POST['password'] ?? ''))) {
-                $adminState['errors']['_form'] = 'Invalid login details.';
             } else {
-                header('Location: /admin/invoices', true, 303);
-                exit;
+                try {
+                    if (RateLimiter::tooMany('admin_login', 10, 900)) {
+                        $adminState['errors']['_form'] = 'Too many failed sign-in attempts. Please wait 15 minutes and try again.';
+                    } elseif (!AdminAuth::attempt(trim((string) ($_POST['username'] ?? '')), (string) ($_POST['password'] ?? ''))) {
+                        RateLimiter::record('admin_login');
+                        $adminState['errors']['_form'] = 'Invalid login details.';
+                    } else {
+                        RateLimiter::clear('admin_login');
+                        header('Location: /admin/invoices', true, 303);
+                        exit;
+                    }
+                } catch (Throwable $exception) {
+                    error_log('Admin login unavailable: ' . $exception->getMessage());
+                    $adminState['errors']['_form'] = 'Sign-in is temporarily unavailable. Please try again later.';
+                }
             }
             $adminState['authenticated'] = AdminAuth::isAuthenticated();
         }
@@ -192,21 +205,48 @@ if ($page === 'admin-invoices') {
                         try {
                             $repository = new InvoiceRepository(Database::connect());
                             $invoice = (new InvoiceService($repository))->create($validated['values']);
-                            $pdf = InvoicePdf::render($invoice);
-                            InvoiceMailer::send($invoice, $pdf);
-                            header('Content-Type: application/pdf');
-                            header('Content-Disposition: attachment; filename="' . str_replace(['#', '/'], ['', '-'], (string) $invoice['invoice_number']) . '.pdf"');
-                            header('Content-Length: ' . strlen($pdf));
-                            echo $pdf;
+                            InvoiceMailer::send($invoice, InvoicePdf::render($invoice));
+                            $_SESSION['admin_notice'] = 'Invoice ' . $invoice['invoice_number'] . ' was created and emailed to ' . $invoice['recipient_email'] . '.';
+                            header('Location: /admin/invoices?tab=history', true, 303);
                             exit;
                         } catch (Throwable $exception) {
                             error_log('Invoice generation failed: ' . $exception->getMessage());
-                            $adminState['errors']['_form'] = isset($invoice) ? 'The invoice was recorded, but the customer email could not be delivered. Please verify the SMTP configuration.' : 'The invoice could not be generated. Please verify the database and PDF configuration.';
+                            $adminState['errors']['_form'] = isset($invoice) ? 'Invoice ' . $invoice['invoice_number'] . ' was recorded, but the PDF or email failed. Use Download or Resend in Recent invoices instead of creating it again.' : 'The invoice could not be generated. Please verify the database and PDF configuration.';
                         }
                     }
                 }
             }
         }
+        if (($action === 'download' || $action === 'resend') && $adminState['authenticated']) {
+            if (!AdminAuth::verifyCsrf((string) ($_POST['csrf_token'] ?? ''))) {
+                $adminState['errors']['_form'] = 'Your session has expired. Please refresh and try again.';
+            } else {
+                try {
+                    $invoice = (new InvoiceRepository(Database::connect()))->find((string) ($_POST['invoice_number'] ?? ''))
+                        ?? throw new RuntimeException('Invoice not found.');
+                    $pdf = InvoicePdf::render($invoice);
+                    if ($action === 'download') {
+                        header('Content-Type: application/pdf');
+                        header('Content-Disposition: attachment; filename="' . str_replace(['#', '/'], ['', '-'], (string) $invoice['invoice_number']) . '.pdf"');
+                        header('Content-Length: ' . strlen($pdf));
+                        echo $pdf;
+                        exit;
+                    }
+                    InvoiceMailer::send($invoice, $pdf);
+                    $_SESSION['admin_notice'] = 'Invoice ' . $invoice['invoice_number'] . ' was emailed again to ' . $invoice['recipient_email'] . '.';
+                    header('Location: /admin/invoices?tab=history', true, 303);
+                    exit;
+                } catch (Throwable $exception) {
+                    error_log('Invoice ' . $action . ' failed: ' . $exception->getMessage());
+                    $adminState['errors']['_form'] = $action === 'download' ? 'The invoice PDF could not be generated.' : 'The invoice email could not be delivered. Please verify the SMTP configuration.';
+                }
+            }
+        }
+    }
+
+    if ($adminState['authenticated']) {
+        $adminState['notice'] = $_SESSION['admin_notice'] ?? null;
+        unset($_SESSION['admin_notice']);
     }
 
     if ($adminState['authenticated'] && $adminState['tab'] === 'history') {

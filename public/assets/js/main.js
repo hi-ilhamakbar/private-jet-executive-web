@@ -92,6 +92,7 @@ document.querySelectorAll('[data-country-picker]').forEach((select) => {
     choice.type = 'button';
     choice.className = 'country-picker__option';
     const image = document.createElement('img');
+    image.loading = 'lazy';
     image.src = `https://flagcdn.com/w40/${option.dataset.flag}.png`;
     image.alt = '';
     image.width = 20;
@@ -308,7 +309,9 @@ const amountWords = (value) => {
     for (const [unit, label] of [[1000000000, 'Billion'], [1000000, 'Million'], [1000, 'Thousand']]) if (number >= unit) return `${words(Math.floor(number / unit))} ${label}${number % unit ? ` ${words(number % unit)}` : ''}`;
     return 'Zero';
   };
-  const numeric = Number(value.replace(/,/g, ''));
+  const plain = value.replace(/,/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(plain)) return 'Enter the amount in USD with a dot for cents, e.g. 1,250.50.';
+  const numeric = Number(plain);
   if (!Number.isFinite(numeric) || numeric <= 0) return 'Enter a total amount to preview the wording.';
   const cents = Math.round(numeric * 100);
   const dollars = Math.floor(cents / 100);
@@ -322,7 +325,10 @@ document.querySelectorAll('[data-currency-input]').forEach((input) => {
   const refresh = () => { if (output) output.textContent = amountWords(input.value); };
   input.addEventListener('input', () => {
     const clean = input.value.replace(/[^0-9.]/g, '');
-    const [whole = '', fraction = ''] = clean.split('.', 2);
+    const parts = clean.split('.');
+    // Leave ambiguous input such as 100.000 untouched so the server rejects it instead of reading USD 100.
+    if (parts.length > 2 || (parts[1] ?? '').length > 2) { refresh(); return; }
+    const [whole = '', fraction = ''] = parts;
     const grouped = whole ? Number(whole).toLocaleString('en-US') : '';
     input.value = `${grouped}${clean.includes('.') ? `.${fraction.slice(0, 2)}` : ''}`;
     refresh();
