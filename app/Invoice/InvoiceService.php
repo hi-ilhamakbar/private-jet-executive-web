@@ -42,8 +42,10 @@ final class InvoiceService
         };
 
         // A flight before that date (e.g. on the weekend) keeps the plain 24 hours, and payment is never due after take-off.
-        if ($outboundAt < $dueAt) {
-            $dueAt = min($generatedAt->modify('+1 day'), max($generatedAt, $outboundAt));
+        // The flight time is local to its airport; 7 hours before it is before take-off for every time zone up to UTC+14.
+        $latest = $outboundAt->modify('-7 hours');
+        if ($latest < $dueAt) {
+            $dueAt = min($generatedAt->modify('+1 day'), max($generatedAt, $latest));
         }
 
         return $dueAt;

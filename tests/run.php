@@ -8,12 +8,14 @@ $root = dirname(__DIR__);
 require $root . '/app/Invoice/InvoiceData.php';
 require $root . '/app/Invoice/InvoiceRepository.php';
 require $root . '/app/Invoice/InvoiceService.php';
+require $root . '/app/Core/Environment.php';
 require $root . '/app/Security/RateLimiter.php';
 require $root . '/app/Forms/InquiryForms.php';
 
 use App\Forms\InquiryForms;
 use App\Invoice\InvoiceData;
 use App\Invoice\InvoiceService;
+use App\Security\RateLimiter;
 
 $failures = 0;
 function check(string $name, bool $ok): void
@@ -45,7 +47,8 @@ check('Thursday is due Friday', $due('2026-12-17') === 'Fri 2026-12-18 10:00');
 check('Friday is due Monday', $due('2026-12-18') === 'Mon 2026-12-21 10:00');
 check('Saturday is due Monday', $due('2026-12-19') === 'Mon 2026-12-21 10:00');
 check('Friday with a Sunday flight is due Saturday', $due('2026-12-18', '2026-12-20 09:00') === 'Sat 2026-12-19 10:00');
-check('Saturday with a Saturday-evening flight is due at take-off', $due('2026-12-19', '2026-12-19 18:00') === 'Sat 2026-12-19 18:00');
+check('Saturday with a Saturday-evening flight is due 7 hours before take-off', $due('2026-12-19', '2026-12-19 18:00') === 'Sat 2026-12-19 11:00');
+check('next-morning flight from the east is due 7 hours before its local time', $due('2026-12-17', '2026-12-18 10:00') === 'Fri 2026-12-18 03:00');
 
 $charter = new ReflectionMethod(InquiryForms::class, 'validateCharter');
 $trip = static fn (string $out, string $back): array => $charter->invoke(null, [
@@ -55,5 +58,19 @@ $trip = static fn (string $out, string $back): array => $charter->invoke(null, [
 ]);
 check('same-day return earlier than departure is rejected', isset($trip('20:00', '08:00')['return_time']));
 check('same-day return later than departure is accepted', $trip('08:00', '20:00') === []);
+
+$limiterDb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$limiterDb->exec('CREATE TABLE rate_limit_hits (id INTEGER PRIMARY KEY, bucket TEXT, ip_hash TEXT, hit_at INT)');
+(new ReflectionProperty(RateLimiter::class, 'database'))->setValue(null, $limiterDb);
+$_SERVER['REMOTE_ADDR'] = '203.0.113.5';
+$blocked = array_map(static fn (): bool => RateLimiter::hit('test', [[10, 900]]), range(1, 11));
+check('limit allows 10 tries and blocks the 11th', !in_array(true, array_slice($blocked, 0, 10), true) && $blocked[10]);
+$_SERVER['REMOTE_ADDR'] = '203.0.113.6';
+check('another IPv4 address has its own count', !RateLimiter::hit('test', [[10, 900]]));
+$_SERVER['REMOTE_ADDR'] = '2001:db8:1:2::1';
+foreach (range(1, 3) as $i) RateLimiter::hit('v6', [[3, 900]]);
+$_SERVER['REMOTE_ADDR'] = '2001:db8:1:2:ffff::9';
+check('IPv6 addresses in the same /64 share one count', RateLimiter::hit('v6', [[3, 900]]));
+check('stored IP is a keyed hash, not the address', !str_contains((string) $limiterDb->query('SELECT GROUP_CONCAT(ip_hash) FROM rate_limit_hits')->fetchColumn(), '203.0.113'));
 
 exit($failures === 0 ? 0 : 1);
