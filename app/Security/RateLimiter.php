@@ -40,7 +40,7 @@ final class RateLimiter
 
     private static function ipHash(): string
     {
-        // shortcut: REMOTE_ADDR only; behind Cloudflare or another proxy every visitor shares one IP, so read its trusted header then.
+        // REMOTE_ADDR is the real visitor IP (no proxy in front). If Cloudflare is ever added, read its trusted header instead.
         return hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
     }
 

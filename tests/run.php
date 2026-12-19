@@ -40,10 +40,12 @@ check('words with cents', InvoiceData::words(125050) === 'One Thousand Two Hundr
 check('words whole dollars', InvoiceData::words(10000) === 'One Hundred US Dollars Only');
 
 $jakarta = new DateTimeZone('Asia/Jakarta');
-$due = static fn (string $date): string => InvoiceService::dueAt(new DateTimeImmutable($date . ' 10:00', $jakarta))->format('D Y-m-d H:i');
+$due = static fn (string $date, string $flight = '2027-01-15 10:00'): string => InvoiceService::dueAt(new DateTimeImmutable($date . ' 10:00', $jakarta), new DateTimeImmutable($flight, $jakarta))->format('D Y-m-d H:i');
 check('Thursday is due Friday', $due('2026-12-17') === 'Fri 2026-12-18 10:00');
 check('Friday is due Monday', $due('2026-12-18') === 'Mon 2026-12-21 10:00');
 check('Saturday is due Monday', $due('2026-12-19') === 'Mon 2026-12-21 10:00');
+check('Friday with a Sunday flight is due Saturday', $due('2026-12-18', '2026-12-20 09:00') === 'Sat 2026-12-19 10:00');
+check('Saturday with a Saturday-evening flight is due at take-off', $due('2026-12-19', '2026-12-19 18:00') === 'Sat 2026-12-19 18:00');
 
 $charter = new ReflectionMethod(InquiryForms::class, 'validateCharter');
 $trip = static fn (string $out, string $back): array => $charter->invoke(null, [

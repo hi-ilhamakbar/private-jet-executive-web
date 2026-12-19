@@ -14,7 +14,7 @@ final class InvoiceService
     public function create(array $values): array
     {
         $generatedAt = new \DateTimeImmutable('now', new \DateTimeZone('Asia/Jakarta'));
-        $dueAt = self::dueAt($generatedAt);
+        $dueAt = self::dueAt($generatedAt, new \DateTimeImmutable($values['outbound_at'], new \DateTimeZone('Asia/Jakarta')));
         $datePrefix = $generatedAt->format('ymd');
         $epochSeed = time() % 100000;
 
@@ -32,13 +32,20 @@ final class InvoiceService
         throw new \RuntimeException('Unable to allocate a unique invoice number.');
     }
 
-    public static function dueAt(\DateTimeImmutable $generatedAt): \DateTimeImmutable
+    public static function dueAt(\DateTimeImmutable $generatedAt, \DateTimeImmutable $outboundAt): \DateTimeImmutable
     {
         // Payment is due in 24 hours; Friday and Saturday invoices roll to Monday so bank transfers can clear.
-        return match ($generatedAt->format('N')) {
+        $dueAt = match ($generatedAt->format('N')) {
             '5' => $generatedAt->modify('+3 days'),
             '6' => $generatedAt->modify('+2 days'),
             default => $generatedAt->modify('+1 day'),
         };
+
+        // A flight before that date (e.g. on the weekend) keeps the plain 24 hours, and payment is never due after take-off.
+        if ($outboundAt < $dueAt) {
+            $dueAt = min($generatedAt->modify('+1 day'), max($generatedAt, $outboundAt));
+        }
+
+        return $dueAt;
     }
 }

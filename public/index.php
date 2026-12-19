@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Analytics\PageViews;
 use App\Core\Router;
 use App\Core\View;
 use App\Core\Database;
@@ -80,6 +81,7 @@ require $projectRoot . '/app/Mail/InquiryMailer.php';
 require $projectRoot . '/app/Mail/InvoiceMailer.php';
 require $projectRoot . '/app/Security/AdminAuth.php';
 require $projectRoot . '/app/Security/RateLimiter.php';
+require $projectRoot . '/app/Analytics/PageViews.php';
 require $projectRoot . '/app/Invoice/InvoiceData.php';
 require $projectRoot . '/app/Invoice/InvoiceRepository.php';
 require $projectRoot . '/app/Invoice/InvoiceService.php';
@@ -155,12 +157,12 @@ if ($formName !== null) {
     $captchaQuestion = InquiryForms::captcha($formName)['question'];
 }
 
-$adminState = ['authenticated' => false, 'errors' => [], 'notice' => null, 'values' => [], 'csrfToken' => '', 'invoiceRequestToken' => '', 'invoices' => [], 'tab' => 'create', 'historyFilters' => []];
+$adminState = ['authenticated' => false, 'errors' => [], 'notice' => null, 'values' => [], 'csrfToken' => '', 'invoiceRequestToken' => '', 'invoices' => [], 'tab' => 'create', 'historyFilters' => [], 'stats' => null];
 if ($page === 'admin-invoices') {
     header('Cache-Control: no-store, private');
     AdminAuth::start();
     $adminState['authenticated'] = AdminAuth::isAuthenticated();
-    $adminState['tab'] = (string) ($_GET['tab'] ?? '') === 'history' ? 'history' : 'create';
+    $adminState['tab'] = in_array($_GET['tab'] ?? '', ['history', 'stats'], true) ? (string) $_GET['tab'] : 'create';
 
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $action = (string) ($_POST['admin_action'] ?? '');
@@ -272,12 +274,27 @@ if ($page === 'admin-invoices') {
             $adminState['errors']['_form'] ??= 'Invoice history is unavailable. Verify the database configuration and date range.';
         }
     }
+    if ($adminState['authenticated'] && $adminState['tab'] === 'stats') {
+        try {
+            $adminState['stats'] = (new PageViews(Database::connect()))->summary(30);
+        } catch (Throwable $exception) {
+            error_log('Visitor statistics failed: ' . $exception->getMessage());
+            $adminState['errors']['_form'] ??= 'Visitor statistics are unavailable. Verify the database configuration.';
+        }
+    }
     $adminState['csrfToken'] = AdminAuth::csrfToken();
     $adminState['invoiceRequestToken'] = AdminAuth::invoiceRequestToken();
 }
 
 if ($page === 'not-found') {
     http_response_code(404);
+} elseif ($page !== 'admin-invoices' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    try {
+        (new PageViews(Database::connect()))->record($path);
+    } catch (Throwable $exception) {
+        // Statistics must never break a page.
+        error_log('Page view not recorded: ' . $exception->getMessage());
+    }
 }
 
 $pageData = match ($page) {
