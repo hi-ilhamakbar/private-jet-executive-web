@@ -11,7 +11,9 @@ require $root . '/app/Invoice/InvoiceService.php';
 require $root . '/app/Core/Environment.php';
 require $root . '/app/Security/RateLimiter.php';
 require $root . '/app/Forms/InquiryForms.php';
+require $root . '/app/Analytics/GeoCountry.php';
 
+use App\Analytics\GeoCountry;
 use App\Forms\InquiryForms;
 use App\Invoice\InvoiceData;
 use App\Invoice\InvoiceService;
@@ -58,6 +60,13 @@ $trip = static fn (string $out, string $back): array => $charter->invoke(null, [
 ]);
 check('same-day return earlier than departure is rejected', isset($trip('20:00', '08:00')['return_time']));
 check('same-day return later than departure is accepted', $trip('08:00', '20:00') === []);
+
+check('country: 8.8.8.8 is US', GeoCountry::lookup('8.8.8.8') === 'US');
+check('country: 1.0.1.1 is CN', GeoCountry::lookup('1.0.1.1') === 'CN');
+check('country: 36.68.0.1 is ID', GeoCountry::lookup('36.68.0.1') === 'ID');
+check('country: 2001:4860:4860::8888 is US', GeoCountry::lookup('2001:4860:4860::8888') === 'US');
+check('country: private address is unknown', GeoCountry::lookup('192.168.1.1') === null);
+check('country name', GeoCountry::name('ID') === 'Indonesia (ID)' && GeoCountry::name('??') === 'Unknown');
 
 $limiterDb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $limiterDb->exec('CREATE TABLE rate_limit_hits (id INTEGER PRIMARY KEY, bucket TEXT, ip_hash TEXT, hit_at INT)');

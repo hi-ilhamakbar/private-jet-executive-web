@@ -43,7 +43,7 @@ $inboundMinimum = $outboundValue !== '' ? $outboundValue : $today . 'T00:00';
     <?php $stats = $adminState['stats']; $statTable = static function (string $title, array $rows) use ($escape): void { ?><section class="admin-history"><h3><?= $escape($title) ?></h3><table><thead><tr><th>Name</th><th>Page views</th></tr></thead><tbody><?php if ($rows === []): ?><tr><td colspan="2">No data yet.</td></tr><?php endif; ?><?php foreach ($rows as $row): ?><tr><td><?= $escape($row['label']) ?></td><td><?= $escape($row['views']) ?></td></tr><?php endforeach; ?></tbody></table></section><?php }; ?>
     <p>Last 30 days: <strong><?= $escape($stats['totals']['views']) ?></strong> page views from <strong><?= $escape($stats['totals']['visitors']) ?></strong> daily visitors. No cookies are used and no IP addresses are stored; bots are excluded.</p>
     <section class="admin-history"><h3>By day</h3><table><thead><tr><th>Date</th><th>Visitors</th><th>Page views</th></tr></thead><tbody><?php if ($stats['daily'] === []): ?><tr><td colspan="3">No data yet.</td></tr><?php endif; ?><?php foreach ($stats['daily'] as $row): ?><tr><td><?= $escape((new DateTimeImmutable((string) $row['day']))->format('D, d M Y')) ?></td><td><?= $escape($row['visitors']) ?></td><td><?= $escape($row['views']) ?></td></tr><?php endforeach; ?></tbody></table></section>
-    <?php $statTable('Top pages', $stats['pages']); $statTable('Referring sites', $stats['referrers']); $statTable('Devices', $stats['devices']); ?>
+    <?php $statTable('Top pages', $stats['pages']); $statTable('Countries', $stats['countries']); $statTable('Referring sites', $stats['referrers']); $statTable('Devices', $stats['devices']); ?>
     <?php endif; ?>
 <?php endif; ?>
 </div></section>
