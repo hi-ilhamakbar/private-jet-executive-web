@@ -69,10 +69,10 @@ Airport and city lookup is routed through `public/api/airports.php`. The endpoin
 
 ### SMTP production setup
 
-Install production dependencies from the repository root before accepting live enquiries:
+Production dependencies (Dompdf and PHPMailer) are committed in `vendor/`, so the server needs no terminal or Composer: pulling the repository in cPanel Git Version Control is enough. After changing `composer.json`, refresh the folder on a development machine and commit it:
 
 ```powershell
-composer install --no-dev --optimize-autoloader
+composer update --no-dev --optimize-autoloader
 ```
 
 Create `/home/ACCOUNT/privatejetexecutive-config/.env` outside `public_html` by copying `.env.example`, then set the real `SMTP_PASSWORD`. Alternatively, set `PJE_ENV_PATH` to an absolute path to that file through the hosting environment. Never place the real `.env` in the repository or document root.

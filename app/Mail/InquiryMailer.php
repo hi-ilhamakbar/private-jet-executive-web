@@ -27,26 +27,11 @@ final class InquiryMailer
 
     public static function loadMailerLibrary(): void
     {
-        $vendor = dirname(__DIR__, 2) . '/vendor';
-        $composerAutoload = $vendor . '/autoload.php';
-
-        if (is_file($composerAutoload)) {
-            require_once $composerAutoload;
-            return;
+        $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
+        if (!is_file($autoload)) {
+            throw new \RuntimeException('Mail dependency is not installed.');
         }
-
-        // Supports a direct PHPMailer source upload when Composer is unavailable on shared hosting.
-        $source = $vendor . '/PHPMailer-master/src';
-        $required = [$source . '/Exception.php', $source . '/SMTP.php', $source . '/PHPMailer.php'];
-        foreach ($required as $file) {
-            if (!is_file($file)) {
-                throw new \RuntimeException('Mail dependency is not installed.');
-            }
-        }
-
-        foreach ($required as $file) {
-            require_once $file;
-        }
+        require_once $autoload;
     }
 
     public static function mailer(): PHPMailer
