@@ -5,7 +5,6 @@
 public/runtime-config.php
 
 # Dependencies
-/vendor/
 /node_modules/
 
 # Runtime files
