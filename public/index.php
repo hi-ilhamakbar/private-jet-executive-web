@@ -82,6 +82,7 @@ require $projectRoot . '/app/Mail/InvoiceMailer.php';
 require $projectRoot . '/app/Security/AdminAuth.php';
 require $projectRoot . '/app/Security/RateLimiter.php';
 require $projectRoot . '/app/Analytics/PageViews.php';
+require $projectRoot . '/app/Analytics/GeoCountry.php';
 require $projectRoot . '/app/Invoice/InvoiceData.php';
 require $projectRoot . '/app/Invoice/InvoiceRepository.php';
 require $projectRoot . '/app/Invoice/InvoiceService.php';
