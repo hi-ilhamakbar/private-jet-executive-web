@@ -6,7 +6,7 @@ $siteName = 'Private Jet Executive';
 $pageTitle = $pageTitle ?? $siteName;
 $metaDescription = $metaDescription ?? 'Private charter solutions from Indonesia to destinations worldwide.';
 $canonicalPath = $canonicalPath ?? '/';
-$appUrl = rtrim((string) (getenv('APP_URL') ?: 'https://privatejetexecutive.com'), '/');
+$appUrl = rtrim((string) (\App\Core\Environment::get('APP_URL', 'https://privatejetexecutive.com')), '/');
 $canonicalUrl = $appUrl . ($canonicalPath === '/' ? '/' : $canonicalPath);
 $socialImageUrl = $appUrl . '/assets/images/hero-private-jet-sunrise.png';
 $structuredData = \App\Core\StructuredData::forPage($appUrl, $canonicalUrl, $canonicalPath, $pageTitle, $metaDescription);

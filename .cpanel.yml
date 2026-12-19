@@ -1,5 +1,5 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/chee7661/public_html/privatejetexecutive.com
+    - export DEPLOYPATH=$HOME/public_html/privatejetexecutive.com
     - /bin/cp -R public/. $DEPLOYPATH

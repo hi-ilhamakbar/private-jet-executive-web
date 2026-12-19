@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Forms;
 
+use App\Security\RateLimiter;
+
 final class InquiryForms
 {
     private const RATE_LIMIT_WINDOW = 600;
     private const RATE_LIMIT_MAX_ATTEMPTS = 5;
     private const CAPTCHA_VERSION = 2;
+    private const MAX_LENGTHS = ['email' => 254, 'referral_source' => 80, 'departure' => 160, 'arrival' => 160, 'topic' => 80];
 
     public static function startSession(): void
     {
@@ -82,6 +85,11 @@ final class InquiryForms
         $result['errors'] += $form === 'charter'
             ? self::validateCharter($old)
             : self::validateContact($old);
+        foreach (self::MAX_LENGTHS as $field => $max) {
+            if (mb_strlen($old[$field]) > $max) {
+                $result['errors'][$field] ??= 'Please keep this field to ' . $max . ' characters or fewer.';
+            }
+        }
 
         if ($result['errors'] !== []) {
             if (isset($result['errors']['captcha_answer'])) {
@@ -145,9 +153,14 @@ final class InquiryForms
             self::required($values, $errors, 'return_date', 'Please select a return date.');
             self::required($values, $errors, 'return_time', 'Please select an estimated return time.');
 
-            if (($values['departure_date'] ?? '') !== '' && ($values['return_date'] ?? '') !== ''
-                && $values['return_date'] < $values['departure_date']) {
-                $errors['return_date'] = 'Return date cannot be earlier than departure date.';
+            if (($values['departure_date'] ?? '') !== '' && ($values['return_date'] ?? '') !== '') {
+                if ($values['return_date'] < $values['departure_date']) {
+                    $errors['return_date'] = 'Return date cannot be earlier than departure date.';
+                } elseif ($values['return_date'] === $values['departure_date'] && ($values['departure_time'] ?? '') !== ''
+                    && ($values['return_time'] ?? '') !== ''
+                    && strtotime('today ' . $values['return_time']) <= strtotime('today ' . $values['departure_time'])) {
+                    $errors['return_time'] = 'Return time must be after the departure time.';
+                }
             }
             self::validateDate($values, $errors, 'return_date', 'Return date must be today or a future date.');
             self::validateFiveMinuteTime($values, $errors, 'return_time');
@@ -303,17 +316,16 @@ final class InquiryForms
 
     private static function withinRateLimit(string $form): bool
     {
-        $now = time();
-        $attempts = $_SESSION['form_attempts'][$form] ?? [];
-        $attempts = array_values(array_filter($attempts, static fn (mixed $timestamp): bool => is_int($timestamp) && $timestamp > $now - self::RATE_LIMIT_WINDOW));
-
-        if (count($attempts) >= self::RATE_LIMIT_MAX_ATTEMPTS) {
-            $_SESSION['form_attempts'][$form] = $attempts;
-            return false;
+        try {
+            if (RateLimiter::tooMany('form_' . $form, self::RATE_LIMIT_MAX_ATTEMPTS, self::RATE_LIMIT_WINDOW)) {
+                return false;
+            }
+            RateLimiter::record('form_' . $form);
+        } catch (\Throwable $exception) {
+            // Fail open so a database outage does not block genuine enquiries.
+            error_log('Form rate limit unavailable: ' . $exception->getMessage());
         }
 
-        $attempts[] = $now;
-        $_SESSION['form_attempts'][$form] = $attempts;
         return true;
     }
 

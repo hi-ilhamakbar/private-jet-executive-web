@@ -5,11 +5,11 @@ A lightweight, server-rendered PHP foundation for Private Jet Executive. It is d
 ## Foundation included
 
 - Responsive shared header, footer, navigation, typography, buttons, and layout tokens
-- Brand asset copies in `public/assets/images/` (`logo.png`, `favicon.ico`, and the palette reference)
+- Brand assets in `public/assets/images/` (WebP for the site; PNG copies of the logo and hero for the PDF invoice and social sharing)
 - Simple PHP routing with home, placeholder, 404, and safe generic-error views
 - Per-page title, description, canonical, Open Graph, and Twitter metadata
 - `robots.txt`, initial sitemap, security response headers, and a restrictive baseline CSP
-- Secret-safe `.env.example`, configuration example, and Git ignores
+- Secret-safe `.env.example` and Git ignores
 
 ## Requirements
 
@@ -31,17 +31,15 @@ Then open `http://localhost:8000`.
 
 ```text
 app/Core/                 Routing and rendering primitives
-config/                   Tracked configuration examples only
 public/                   Web-accessible entry point and assets
 templates/layouts/        Shared document layout
 templates/partials/       Shared header and footer
 templates/pages/          Page views
-storage/logs/             Runtime logs; contents are ignored
 ```
 
 ## Configuration and deployment
 
-Never commit SMTP, database, API, or server credentials. Copy `.env.example` to a secret location outside `public_html`, configure real environment variables there, and ensure it is unreadable by the web server's public path. `config/config.example.php` is a documented fallback shape, not production configuration.
+Never commit SMTP, database, API, or server credentials. Copy `.env.example` to a secret location outside `public_html`, configure real environment variables there, and ensure it is unreadable by the web server's public path.
 
 ### cPanel deployment where document roots must remain under `public_html`
 
@@ -59,7 +57,7 @@ Copy the **contents** of its `public/` directory—not the `public` folder itsel
 
 In that document root, copy `runtime-config.example.php` to `runtime-config.php` and set `app_root` to the repository's absolute path. The runtime configuration is ignored by Git and blocked from direct HTTP access. The entry point also recognizes `PJE_APP_ROOT` when the server makes environment variables available.
 
-Do not copy `app/`, `config/`, `templates/`, or `storage/` inside the domain document root; keeping them in the repository prevents public access.
+Do not copy `app/` or `templates/` inside the domain document root; keeping them in the repository prevents public access.
 
 For production, enable HTTPS and add `Strict-Transport-Security` at the web-server level after HTTPS is verified. Revisit CSP when third-party integrations (airport search, analytics, maps, or payment services) are introduced.
 
@@ -67,7 +65,7 @@ For production, enable HTTPS and add `Strict-Transport-Security` at the web-serv
 
 The contact and charter pages include server-side validation, CSRF tokens, honeypot protection, session-backed arithmetic CAPTCHA, rate limiting, reference numbers, and SMTP delivery via PHPMailer.
 
-Airport and city lookup is routed through `public/api/airports.php`. The endpoint validates each query, applies a session rate limit, uses a short server-side cURL timeout, and forwards the request to RateHawk without exposing credentials in browser code. The cPanel deployment configuration includes this endpoint.
+Airport and city lookup is routed through `public/api/airports.php`. The endpoint validates each query, applies a session rate limit, releases the session lock before calling upstream, uses a short server-side cURL timeout, and forwards the request to RateHawk without exposing credentials in browser code. The cPanel deployment configuration includes this endpoint.
 
 ### SMTP production setup
 
@@ -89,6 +87,8 @@ The protected invoice workspace is available at `/admin/invoices`. Set `ADMIN_US
 php -r "echo password_hash('choose-a-strong-password', PASSWORD_DEFAULT), PHP_EOL;"
 ```
 
-Create a MySQL or MariaDB database and database user in cPanel, then place `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in the same secret `.env`. Import `database/migrations/001_create_invoices.sql` through phpMyAdmin before using the workspace. Existing installations should apply each newer migration once: `002_add_invoice_due_at.sql`, `003_add_invoice_recipient.sql`, then `004_add_invoice_recipient_contact.sql`. The migration enforces invoice-number uniqueness. Invoice PDFs use the existing SMTP settings: `MAIL_FROM` should be `noreply@privatejetexecutive.com`, with `MAIL_REPLY_TO`, `MAIL_BCC_1`, and `MAIL_BCC_2` set to the required team addresses.
+Create a MySQL or MariaDB database and database user in cPanel, then place `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in the same secret `.env`. Import `database/migrations/001_create_invoices.sql` through phpMyAdmin before using the workspace. Existing installations should apply each newer migration once: `002_add_invoice_due_at.sql`, `003_add_invoice_recipient.sql`, then `004_add_invoice_recipient_contact.sql`. Every installation must also import `005_create_rate_limit_hits.sql`: the enquiry forms (5 per 10 minutes) and admin sign-in (10 failures per 15 minutes) count attempts per IP address in that table. Only a SHA-256 hash of the IP is stored, and rows are deleted after one day. Also import `006_create_page_views.sql` for the cookieless visitor statistics shown under Admin → Visitor statistics (page, referring site, device type and a daily-changing anonymous ID; no IP or cookie is stored). The migration enforces invoice-number uniqueness. Invoice PDFs use the existing SMTP settings: `MAIL_FROM` should be `noreply@privatejetexecutive.com`, with `MAIL_REPLY_TO`, `MAIL_BCC_1`, and `MAIL_BCC_2` set to the required team addresses.
 
-Invoices use Asia/Jakarta for their generated date and follow `#INV/YYMMDD/EEEEE`. The final five digits are epoch-derived; insertion occurs under a unique database key and retries a collision before a PDF is produced. Payment is due within 24 hours, except invoices issued on Friday are due on Monday at the same local time. Monetary values are stored as integer USD cents. PDFs are generated server-side with Dompdf and downloaded directly to the authenticated administrator.
+Invoices use Asia/Jakarta for their generated date and follow `#INV/YYMMDD/EEEEE`. The final five digits are epoch-derived; insertion occurs under a unique database key and retries a collision before a PDF is produced. Payment is due within 24 hours, except invoices issued on Friday or Saturday are due on Monday at the same local time. If the outbound flight is before that Monday (a weekend flight), the plain 24 hours apply instead, and payment is never due after the outbound flight time. Monetary values are stored as integer USD cents. PDFs are generated server-side with Dompdf and emailed to the customer. Each row in Recent invoices has Download and Resend buttons, so a failed email never needs a second invoice.
+
+Run the checks with `php tests/run.php`.

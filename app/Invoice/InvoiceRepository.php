@@ -10,13 +10,6 @@ final class InvoiceRepository
 {
     public function __construct(private PDO $database) {}
 
-    public function exists(string $number): bool
-    {
-        $statement = $this->database->prepare('SELECT 1 FROM invoices WHERE invoice_number = :number LIMIT 1');
-        $statement->execute(['number' => $number]);
-        return $statement->fetchColumn() !== false;
-    }
-
     /** @param array<string, string> $values
      * @return array<string, mixed>
      */

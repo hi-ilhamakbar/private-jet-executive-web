@@ -22,15 +22,16 @@ if (mb_strlen($query) < 2 || mb_strlen($query) > 80 || !preg_match('/^[\p{L}\p{N
 }
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    // Same cookie flags as App\Forms\InquiryForms::startSession(); this file runs outside the app bootstrap.
     session_name('pje_session');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (string) ($_SERVER['SERVER_PORT'] ?? '') === '443',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
-}
-
-$cacheKey = mb_strtolower($query);
-$cache = $_SESSION['airport_search_cache'][$cacheKey] ?? null;
-if (is_array($cache) && isset($cache['expires'], $cache['payload']) && is_int($cache['expires']) && $cache['expires'] >= time() && is_array($cache['payload'])) {
-    echo json_encode($cache['payload'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
 }
 
 $now = time();
@@ -46,6 +47,8 @@ if (count($requests) >= 40) {
 
 $requests[] = $now;
 $_SESSION['airport_search_requests'] = $requests;
+// Release the session lock before the slow upstream call so the visitor's other pages are not blocked.
+session_write_close();
 
 if (!function_exists('curl_init')) {
     http_response_code(503);
@@ -83,15 +86,6 @@ if (!is_array($decoded)) {
     http_response_code(502);
     echo json_encode(['error' => 'Airport search returned an unexpected response.']);
     exit;
-}
-
-$_SESSION['airport_search_cache'][$cacheKey] = [
-    'expires' => time() + 300,
-    'payload' => $decoded,
-];
-
-if (count($_SESSION['airport_search_cache']) > 30) {
-    $_SESSION['airport_search_cache'] = array_slice($_SESSION['airport_search_cache'], -30, null, true);
 }
 
 echo json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
